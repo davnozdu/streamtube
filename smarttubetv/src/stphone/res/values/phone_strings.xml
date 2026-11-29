@@ -260,6 +260,10 @@
     <string name="phone_chapters">Chapters</string>
     <string name="phone_cast">Cast</string>
     <string name="phone_xreal_output">XREAL via USB</string>
+    <string name="phone_xreal_auto">Вывод: XREAL по USB</string>
+    <string name="phone_xreal_auto_on">в очки</string>
+    <string name="phone_xreal_auto_off">на телефоне</string>
+    <string name="phone_xreal_auto_summary">Видео уходит на очки и играет там в фоне, телефон остаётся пультом; выключено — играет на телефоне</string>
     <string name="phone_xreal_companion_required">Install an updated XREAL Stream app with background playback support.</string>
     <string name="phone_xreal_no_video">This video has no compatible MP4 stream for XREAL.</string>
     <string name="phone_xreal_playback_failed">XREAL playback failed. Check the USB connection.</string>

@@ -91,6 +91,12 @@ public class PhoneCustomizeActivity extends PhoneActivity {
                     PhoneTweaks.setBrightnessSwipeEnabled(this, !PhoneTweaks.brightnessSwipeEnabled(this));
                     build();
                 }).summary(getString(R.string.phone_tweak_brightness_swipe_summary)));
+        boolean xreal = PhoneTweaks.xrealAutoCast(this);
+        row(PhoneSetting.dropDown(getString(R.string.phone_xreal_auto), getString(xreal
+                ? R.string.phone_xreal_auto_on : R.string.phone_xreal_auto_off), R.drawable.ic_phone_cast, v -> {
+            PhoneTweaks.setXrealAutoCast(this, !PhoneTweaks.xrealAutoCast(this));
+            build();
+        }).summary(getString(R.string.phone_xreal_auto_summary)));
         row(PhoneSetting.toggle(getString(R.string.phone_tweak_lock_lyrics), PhoneTweaks.lockScreenLyrics(this), R.drawable.ic_phone_cc, () -> {
             PhoneTweaks.setLockScreenLyrics(this, !PhoneTweaks.lockScreenLyrics(this));
             build();

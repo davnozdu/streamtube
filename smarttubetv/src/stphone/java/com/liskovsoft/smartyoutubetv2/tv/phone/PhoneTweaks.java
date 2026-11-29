@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 final class PhoneTweaks {
     private static final String PREFS = "phone_tweaks";
     private static final String KEY_YOU_ON_TOP = "you_on_top";
+    private static final String KEY_XREAL_AUTO = "xreal_auto_cast";
     private static final String KEY_TAB_STYLE = "tab_style";
     private static final String KEY_AMBIENT = "ambient";
     private static final String KEY_LOCK_LYRICS = "lock_screen_lyrics";
@@ -73,6 +74,15 @@ final class PhoneTweaks {
     }
 
     /** Ambient mode: the video's colours glowing around the player (dark appearance) */
+    /** Все видео уходят на очки XREAL по USB, телефон остаётся пультом */
+    static boolean xrealAutoCast(Context context) {
+        return prefs(context).getBoolean(KEY_XREAL_AUTO, false);
+    }
+
+    static void setXrealAutoCast(Context context, boolean on) {
+        prefs(context).edit().putBoolean(KEY_XREAL_AUTO, on).apply();
+    }
+
     static boolean ambient(Context context) {
         return prefs(context).getBoolean(KEY_AMBIENT, true);
     }

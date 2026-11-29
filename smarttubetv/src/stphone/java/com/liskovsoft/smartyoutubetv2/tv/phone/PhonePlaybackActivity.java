@@ -2364,6 +2364,31 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
     private ImageView mCastPlay;
     private TextView mCastTitle;
 
+    /** Что уже отправляли на очки: на каждое видео одна попытка, иначе тик зациклит запрос */
+    private String mXrealAutoAsked;
+
+    /**
+     * Настройка включена: видео само уходит на очки XREAL в фоне, а телефон остаётся
+     * пультом. Выключена — ничего не делаем, играет телефон.
+     */
+    private void maybeAutoCastXreal() {
+        if (!PhoneTweaks.xrealAutoCast(this)) {
+            mXrealAutoAsked = null;
+            return;
+        }
+        Video video = currentVideo();
+        if (video == null || video.videoId == null || mShortsMode || mMusicMode || mPlayer == null
+                || !mPlayer.getPlayWhenReady() || isFinishing()) {
+            return;
+        }
+        if (video.videoId.equals(mXrealAutoAsked)) {
+            return;
+        }
+        mXrealAutoAsked = video.videoId;
+        android.util.Log.d("PhoneXreal", "auto cast " + video.videoId);
+        castListener().onXrealPicked();
+    }
+
     /** The cast button: pick a TV (or, while casting, stop) */
     private void openCast() {
         mHandler.removeCallbacks(mAutoHide);
@@ -2469,6 +2494,7 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
                     ? getResources().getColor(R.color.phone_accent) : 0xFFFFFFFF));
         }
         if (!casting) {
+            maybeAutoCastXreal();
             if (mCastPanel != null && mCastPanel.getVisibility() == View.VISIBLE) {
                 showCastPanel(false);
             }
