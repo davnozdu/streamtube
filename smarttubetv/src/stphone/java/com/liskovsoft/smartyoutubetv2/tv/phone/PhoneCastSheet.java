@@ -31,6 +31,8 @@ final class PhoneCastSheet {
         void onTvPicked(PhoneCast.Tv tv);
 
         void onStopCasting();
+
+        void onXrealPicked();
     }
 
     private PhoneCastSheet() {
@@ -81,6 +83,11 @@ final class PhoneCastSheet {
 
             LinearLayout tvs = new LinearLayout(activity);
             tvs.setOrientation(LinearLayout.VERTICAL);
+            rows.addView(row(activity, d, R.drawable.ic_phone_cast,
+                    activity.getString(R.string.phone_xreal_output), null, () -> {
+                        dialog.dismiss();
+                        listener.onXrealPicked();
+                    }));
             rows.addView(tvs);
             TextView searching = text(activity, R.string.phone_cast_searching, 14, false);
             searching.setTextColor(activity.getResources().getColor(R.color.phone_text_2));

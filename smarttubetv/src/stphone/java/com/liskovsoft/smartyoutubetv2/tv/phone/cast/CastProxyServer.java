@@ -102,6 +102,7 @@ public class CastProxyServer {
 
     @Nullable
     private final OkHttpClient mInjectedClient;
+    private final boolean mLoopbackOnly;
     private final Set<Socket> mOpenSockets = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final AtomicInteger mThreadIndex = new AtomicInteger();
 
@@ -121,7 +122,16 @@ public class CastProxyServer {
 
     /** @param upstreamClient client for googlevideo fetches; null = the app's shared OkHttp client */
     public CastProxyServer(@Nullable OkHttpClient upstreamClient) {
+        this(upstreamClient, false);
+    }
+
+    private CastProxyServer(@Nullable OkHttpClient upstreamClient, boolean loopbackOnly) {
         mInjectedClient = upstreamClient;
+        mLoopbackOnly = loopbackOnly;
+    }
+
+    public static CastProxyServer loopbackOnly() {
+        return new CastProxyServer(null, true);
     }
 
     // ---------------------------------------------------------------------------------
@@ -138,7 +148,8 @@ public class CastProxyServer {
             return mServerSocket.getLocalPort();
         }
         mStopped = false;
-        mServerSocket = new ServerSocket(0);
+        mServerSocket = mLoopbackOnly ? new ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"))
+                : new ServerSocket(0);
         mPool = Executors.newFixedThreadPool(POOL_SIZE, runnable -> {
             Thread thread = new Thread(runnable, "CastProxyWorker-" + mThreadIndex.incrementAndGet());
             thread.setDaemon(true);
@@ -193,7 +204,7 @@ public class CastProxyServer {
     /** Base URL for {@link MpdRewriter}, e.g. {@code http://192.168.1.23:40123}. Null off-wifi/stopped. */
     @Nullable
     public String getBaseUrl() {
-        String ip = getLocalIpv4();
+        String ip = mLoopbackOnly ? "127.0.0.1" : getLocalIpv4();
         int port = getPort();
         return ip != null && port > 0 ? "http://" + ip + ":" + port : null;
     }

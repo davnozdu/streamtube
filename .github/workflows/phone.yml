@@ -18,7 +18,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      HAS_SIGNING_KEY: ${{ secrets.PHONE_SIGNING_KEY != '' }}
+      PHONE_SIGNING_KEY: ${{ secrets.PHONE_SIGNING_KEY }}
+      PHONE_KEY_PASSWORD: ${{ secrets.PHONE_KEY_PASSWORD }}
 
     steps:
       - name: Checkout Code
@@ -46,13 +47,18 @@ jobs:
 
       # Same key every build, so new APKs install as updates over old ones.
       - name: Configure signing
-        if: ${{ env.HAS_SIGNING_KEY == 'true' }}
         run: |
-          echo "${{ secrets.PHONE_SIGNING_KEY }}" | base64 --decode > ${{ github.workspace }}/phone.p12
-          echo "storePassword=${{ secrets.PHONE_KEY_PASSWORD }}" > keystore.properties
-          echo "keyAlias=smarttubephone" >> keystore.properties
-          echo "keyPassword=${{ secrets.PHONE_KEY_PASSWORD }}" >> keystore.properties
-          echo "storeFile=${{ github.workspace }}/phone.p12" >> keystore.properties
+          set -euo pipefail
+          : "${PHONE_SIGNING_KEY:?Configure PHONE_SIGNING_KEY}"
+          : "${PHONE_KEY_PASSWORD:?Configure PHONE_KEY_PASSWORD}"
+          umask 077
+          printf '%s' "$PHONE_SIGNING_KEY" | base64 --decode > phone.p12
+          {
+            printf 'storePassword=%s\n' "$PHONE_KEY_PASSWORD"
+            printf 'keyAlias=smarttubephone\n'
+            printf 'keyPassword=%s\n' "$PHONE_KEY_PASSWORD"
+            printf 'storeFile=%s/phone.p12\n' "$GITHUB_WORKSPACE"
+          } > keystore.properties
 
       - name: Build
         run: |
@@ -129,7 +135,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: StreamTube ${{ steps.get_version.outputs.VERSION_NAME }}
+          name: StreamTube XREAL ${{ steps.get_version.outputs.VERSION_NAME }}
           body_path: release_notes.md
           files: |
             out/StreamTube-Phone-*.apk

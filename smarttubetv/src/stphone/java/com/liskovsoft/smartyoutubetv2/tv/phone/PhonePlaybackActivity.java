@@ -2359,6 +2359,7 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
     // region Cast
 
     /** Over the video while casting: the TV's name, Play/Pause and Stop casting */
+    private static final int REQUEST_XREAL = 0x5852;
     private View mCastPanel;
     private ImageView mCastPlay;
     private TextView mCastTitle;
@@ -2377,10 +2378,39 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
             }
 
             @Override
+            public void onXrealPicked() {
+                try {
+                    startActivityForResult(PhoneXrealCast.connectIntent(), REQUEST_XREAL);
+                } catch (android.content.ActivityNotFoundException e) {
+                    android.widget.Toast.makeText(PhonePlaybackActivity.this,
+                            R.string.phone_xreal_companion_required, android.widget.Toast.LENGTH_LONG).show();
+                }
+            }
+
+            @Override
             public void onStopCasting() {
                 stopCast();
             }
         };
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_XREAL || isFinishing()) return;
+        android.app.PendingIntent play = data != null ? data.getParcelableExtra("play") : null;
+        android.app.PendingIntent control = data != null ? data.getParcelableExtra("control") : null;
+        if (resultCode != RESULT_OK || play == null || control == null) {
+            android.widget.Toast.makeText(this, R.string.phone_xreal_companion_required,
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        Video video = currentVideo();
+        if (video == null || video.videoId == null || mPlayer == null) return;
+        PhoneCast.startXreal(this, play, control, video.videoId, mPlayer.getPositionMs());
+        mPlayer.setPlayWhenReady(false);
+        showCastPanel(true);
+        showPhoneControls(false);
     }
 
     private void startCast(PhoneCast.Tv tv) {

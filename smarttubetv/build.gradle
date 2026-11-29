@@ -180,7 +180,10 @@ android {
             // StreamTube Beta (PHONE_BETA=true, the beta workflow): its own app next to the stable one, updating from
             // the "beta" pre-release
             def phoneBeta = System.getenv("PHONE_BETA") == "true"
-            applicationId phoneBeta ? "org.smarttube.phone.beta" : "org.smarttube.phone"
+            def phonePackage = phoneBeta ? "org.smarttube.phone.xreal.beta" : "org.smarttube.phone.xreal"
+            applicationId phonePackage
+            manifestPlaceholders.phoneAppLabel = phoneBeta ? "StreamTube XREAL Beta" : "StreamTube XREAL"
+            resValue "string", "phone_target_package", phonePackage
             buildConfigField "boolean", "PHONE_BETA", phoneBeta ? "true" : "false"
             def phoneNotes = rootProject.file(".github/whats-new.md").readLines("UTF-8")
                     .findAll { it.startsWith("- ") }.join("\n")

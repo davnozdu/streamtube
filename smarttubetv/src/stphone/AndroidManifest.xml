@@ -40,6 +40,7 @@
 
     <!-- The share sheet lists the apps that take a link (Android 11+ shows an app only the ones it asks for) -->
     <queries>
+        <package android:name="org.xrealstream" />
         <intent>
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="text/plain" />
@@ -49,7 +50,8 @@
     <!-- Browsing uses the phone UI in portrait. The remaining Leanback screens (player, sign-in) stay landscape. -->
     <application
         android:name="com.liskovsoft.smartyoutubetv2.tv.phone.PhoneApplication"
-        tools:replace="android:name">
+        android:label="${phoneAppLabel}"
+        tools:replace="android:name,android:label">
 
         <!-- Phone UI: portrait screens driven by SmartTube's existing presenters -->
         <activity

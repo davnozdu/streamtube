@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.tv.phone;
 
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.wifi.WifiManager;
@@ -122,17 +123,21 @@ final class PhoneCast {
 
     /** Casting to a smart TV's built-in media player (see PhoneCastDlna) */
     private static boolean sDlna;
+    private static PhoneXrealCast sXreal;
 
     static boolean isPlaying() {
+        if (sXreal != null) return sXreal.isPlaying();
         return sDirect ? PhoneCastDirect.isPlaying() : sDlna ? PhoneCastDlna.isPlaying() : sPlaying;
     }
 
     static String videoId() {
+        if (sXreal != null) return sXreal.videoId();
         return sDirect ? PhoneCastDirect.videoId() : sDlna ? PhoneCastDlna.videoId() : sVideoId;
     }
 
     /** Where the TV should be by now in the video (for picking up on the phone when casting stops) */
     static long positionMs() {
+        if (sXreal != null) return sXreal.positionMs();
         if (sDirect) {
             return PhoneCastDirect.positionMs();
         }
@@ -183,6 +188,14 @@ final class PhoneCast {
             return;
         }
         startYouTube(app, tv, videoId, positionMs, done);
+    }
+
+    static void startXreal(Context context, PendingIntent play, PendingIntent control, String videoId, long position) {
+        stop();
+        Context app = context.getApplicationContext();
+        sTv = new Tv(app.getString(R.string.phone_xreal_output));
+        sXreal = new PhoneXrealCast(app, play, control, PhoneCast::stop);
+        sXreal.load(videoId, position);
     }
 
     private static void dlnaEnded() {
@@ -239,6 +252,10 @@ final class PhoneCast {
         if (sTv == null || videoId == null) {
             return;
         }
+        if (sXreal != null) {
+            sXreal.load(videoId, positionMs);
+            return;
+        }
         if (sDlna) {
             PhoneCastDlna.load(videoId, positionMs, (ok, error) -> {
                 if (!ok && sApp != null) {
@@ -275,6 +292,10 @@ final class PhoneCast {
         if (sTv == null) {
             return;
         }
+        if (sXreal != null) {
+            sXreal.togglePlay();
+            return;
+        }
         if (sDirect) {
             PhoneCastDirect.togglePlay();
             return;
@@ -298,6 +319,15 @@ final class PhoneCast {
 
     /** Stops casting: the TV pauses and the phone leaves its lounge */
     static void stop() {
+        if (sXreal != null) {
+            sPositionMs = sXreal.positionMs();
+            sVideoId = sXreal.videoId();
+            sXreal.stop();
+            sXreal = null;
+            sTv = null;
+            sPlaying = false;
+            return;
+        }
         if (sDlna) {
             sPositionMs = PhoneCastDlna.positionMs();
             sVideoId = PhoneCastDlna.videoId();
