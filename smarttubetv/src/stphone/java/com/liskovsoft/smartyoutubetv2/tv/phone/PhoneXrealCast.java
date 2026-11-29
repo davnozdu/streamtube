@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcel;
 import android.os.ResultReceiver;
 import android.widget.Toast;
 
@@ -72,9 +73,11 @@ final class PhoneXrealCast {
             return;
         }
         String nextSession = UUID.randomUUID().toString();
+        boolean[] acknowledged = {false};
         ResultReceiver status = new ResultReceiver(MAIN) {
             @Override protected void onReceiveResult(int state, Bundle data) {
                 if (!nextSession.equals(sessionId)) return;
+                acknowledged[0] = true;
                 phase = state;
                 position = data.getLong("position");
                 if (state == ERROR) fail(R.string.phone_xreal_playback_failed);
@@ -86,7 +89,7 @@ final class PhoneXrealCast {
                 .putExtra("title", media.title != null ? media.title : requestedVideo)
                 .putExtra("mime", "video/mp4")
                 .putExtra("position", start)
-                .putExtra("status", status);
+                .putExtra("status", remoteReceiver(status));
         try {
             play.send(app, 0, source);
         } catch (PendingIntent.CanceledException | RuntimeException e) {
@@ -99,6 +102,21 @@ final class PhoneXrealCast {
         sessionId = nextSession;
         phase = 0;
         position = start;
+        MAIN.postDelayed(() -> {
+            if (nextSession.equals(sessionId) && !acknowledged[0]) fail(R.string.phone_xreal_playback_failed);
+        }, 5000);
+    }
+
+    private static ResultReceiver remoteReceiver(ResultReceiver listener) {
+        // Only the platform class is available when Android unparcels this in the companion process.
+        Parcel parcel = Parcel.obtain();
+        try {
+            listener.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            return ResultReceiver.CREATOR.createFromParcel(parcel);
+        } finally {
+            parcel.recycle();
+        }
     }
 
     void togglePlay() {

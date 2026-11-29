@@ -17,10 +17,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      PHONE_SIGNING_KEY: ${{ secrets.PHONE_SIGNING_KEY }}
-      PHONE_KEY_PASSWORD: ${{ secrets.PHONE_KEY_PASSWORD }}
-
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -47,6 +43,9 @@ jobs:
 
       # Same key every build, so new APKs install as updates over old ones.
       - name: Configure signing
+        env:
+          PHONE_SIGNING_KEY: ${{ secrets.PHONE_SIGNING_KEY }}
+          PHONE_KEY_PASSWORD: ${{ secrets.PHONE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           : "${PHONE_SIGNING_KEY:?Configure PHONE_SIGNING_KEY}"
