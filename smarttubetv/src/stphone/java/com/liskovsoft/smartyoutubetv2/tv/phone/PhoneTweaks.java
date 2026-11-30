@@ -76,7 +76,8 @@ final class PhoneTweaks {
     /** Ambient mode: the video's colours glowing around the player (dark appearance) */
     /** Все видео уходят на очки XREAL по USB, телефон остаётся пультом */
     static boolean xrealAutoCast(Context context) {
-        return prefs(context).getBoolean(KEY_XREAL_AUTO, false);
+        // On by default: this build exists for the glasses; nothing happens while they are unplugged
+        return prefs(context).getBoolean(KEY_XREAL_AUTO, true);
     }
 
     static void setXrealAutoCast(Context context, boolean on) {
