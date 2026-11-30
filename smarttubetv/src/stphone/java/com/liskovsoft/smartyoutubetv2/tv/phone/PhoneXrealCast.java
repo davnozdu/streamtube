@@ -37,6 +37,17 @@ final class PhoneXrealCast {
                 "org.xrealstream", "org.xrealstream.BackgroundPlaybackActivity"));
     }
 
+    /** versionCode 6 (0.2.4) added the "audio" extra */
+    private static boolean companionPlaysSeparateAudio(Context context) {
+        try {
+            android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo("org.xrealstream", 0);
+            long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            return code >= 6;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     PhoneXrealCast(Context app, PendingIntent play, PendingIntent control, Runnable onFailure) {
         this.app = app;
         this.play = play;
@@ -55,7 +66,11 @@ final class PhoneXrealCast {
             CastProxyServer next = CastProxyServer.loopbackOnly();
             try {
                 next.start();
-                PhoneCastDirect.Media media = PhoneCastDirect.prepare(next, requestedVideo, true);
+                // XREAL Stream 0.2.4+ plays separate sound, so the video can be 1080p H.264
+                // instead of the 360p single file.
+                PhoneCastDirect.Media media = companionPlaysSeparateAudio(app)
+                        ? PhoneCastDirect.prepareSplit(next, requestedVideo)
+                        : PhoneCastDirect.prepare(next, requestedVideo, true);
                 next.setUserAgent(media.userAgent);
                 MAIN.post(() -> start(request, next, media, requestedVideo, start));
             } catch (Exception e) {
@@ -89,6 +104,7 @@ final class PhoneXrealCast {
                 .putExtra("title", media.title != null ? media.title : requestedVideo)
                 .putExtra("mime", "video/mp4")
                 .putExtra("position", start)
+                .putExtra("audio", media.audioUrl(next) != null ? Uri.parse(media.audioUrl(next)) : null)
                 .putExtra("status", remoteReceiver(status));
         try {
             play.send(app, 0, source);

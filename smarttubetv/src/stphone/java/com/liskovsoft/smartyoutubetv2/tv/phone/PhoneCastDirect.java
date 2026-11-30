@@ -188,6 +188,8 @@ final class PhoneCastDirect {
     static final class Media {
         byte[] manifest;
         String fileUrl;
+        /** Separate sound for a video-only fileUrl (XREAL: the phone plays it, the glasses the video) */
+        String audioUrl;
         String userAgent;
         String what;
         String title;
@@ -199,6 +201,14 @@ final class PhoneCastDirect {
             }
             // (the name at the end is for TVs that look at it; the relay ignores it)
             return proxy.getBaseUrl() + "/seg/" + com.liskovsoft.smartyoutubetv2.tv.phone.cast.SegmentToken.encode(fileUrl) + "?f=video.mp4";
+        }
+
+        /** The relay URL of the separate sound, or null when fileUrl has its own */
+        String audioUrl(CastProxyServer proxy) {
+            if (audioUrl == null) {
+                return null;
+            }
+            return proxy.getBaseUrl() + "/seg/" + com.liskovsoft.smartyoutubetv2.tv.phone.cast.SegmentToken.encode(audioUrl) + "?f=audio.m4a";
         }
 
         String mimeType() {
@@ -258,6 +268,126 @@ final class PhoneCastDirect {
             return file;
         }
         throw new IllegalStateException(why.length() > 0 ? why.toString() : "no stream the TV can play");
+    }
+
+    /**
+     * For XREAL: H.264 video up to 1080p and AAC sound as two plain files. Single files with
+     * both are 360p at most on YouTube today. Prefers the download links (they play anywhere),
+     * then the player's streams; falls back to {@link #prepare} (one file) when there are none.
+     */
+    static Media prepareSplit(CastProxyServer proxy, String videoId) throws Exception {
+        MediaItemFormatInfo download = null;
+        String downloadAgent = null;
+        try {
+            com.liskovsoft.youtubeapi.service.YouTubeDownloadService.DownloadInfo info =
+                    com.liskovsoft.youtubeapi.service.YouTubeDownloadService.getDownloadInfo(videoId);
+            if (info != null) {
+                download = info.formatInfo;
+                downloadAgent = info.userAgent;
+            }
+        } catch (Throwable e) {
+            Log.d(TAG, "split: links: " + e.getMessage());
+        }
+        if (download != null && download.isLive()) {
+            throw new IllegalStateException("live stream");
+        }
+        Media media = split(download, downloadAgent);
+        if (media == null) {
+            MediaItemFormatInfo player = null;
+            try {
+                player = com.liskovsoft.youtubeapi.service.YouTubeMediaItemService.preloadFormatInfo(videoId);
+            } catch (Throwable e) {
+                Log.d(TAG, "split: player: " + e.getMessage());
+            }
+            if (player != null && player.isLive()) {
+                throw new IllegalStateException("live stream");
+            }
+            media = split(player, com.liskovsoft.googlecommon.common.helpers.DefaultHeaders.APP_USER_AGENT);
+            if (media != null && player != null) media.title = player.getTitle();
+        } else {
+            media.title = download.getTitle();
+        }
+        if (media != null) {
+            Log.d(TAG, "split: " + media.what);
+            return media;
+        }
+        return prepare(proxy, videoId, true);
+    }
+
+    private static Media split(MediaItemFormatInfo info, String userAgent) {
+        if (info == null || info.isUnplayable() || info.getAdaptiveFormats() == null) {
+            return null;
+        }
+        com.liskovsoft.mediaserviceinterfaces.data.MediaFormat video = null, audio = null;
+        for (com.liskovsoft.mediaserviceinterfaces.data.MediaFormat f : info.getAdaptiveFormats()) {
+            if (f == null || f.getUrl() == null || f.isOtf()) {
+                continue;
+            }
+            String mime = f.getMimeType() != null ? f.getMimeType() : "";
+            if (mime.startsWith("video/mp4") && mime.contains("avc1") && f.getHeight() > 0 && f.getHeight() <= 1080) {
+                if (video == null || betterVideo(f, video)) {
+                    video = f;
+                }
+            } else if (mime.startsWith("audio/mp4") && mime.contains("mp4a")) {
+                if (audio == null || betterAudio(f, audio)) {
+                    audio = f;
+                }
+            }
+        }
+        if (video == null || audio == null) {
+            return null;
+        }
+        Media media = new Media();
+        media.fileUrl = video.getUrl();
+        media.audioUrl = audio.getUrl();
+        media.userAgent = userAgent;
+        media.what = "video " + video.getHeight() + "p" + (video.getFps() != null ? video.getFps() : "")
+                + " itag " + video.getITag() + " + audio itag " + audio.getITag();
+        return media;
+    }
+
+    /** Higher wins; at the same height up to 30 fps wins (the glasses' player paces at <= 30) */
+    private static boolean betterVideo(com.liskovsoft.mediaserviceinterfaces.data.MediaFormat a,
+                                       com.liskovsoft.mediaserviceinterfaces.data.MediaFormat b) {
+        if (a.getHeight() != b.getHeight()) {
+            return a.getHeight() > b.getHeight();
+        }
+        return fps(a) <= 30 && fps(b) > 30;
+    }
+
+    private static int fps(com.liskovsoft.mediaserviceinterfaces.data.MediaFormat f) {
+        try {
+            return f.getFps() != null ? Integer.parseInt(f.getFps().trim()) : 30;
+        } catch (NumberFormatException e) {
+            return 30;
+        }
+    }
+
+    /** The original track over dubbed ones, plain over loudness-normalised (DRC), then bitrate */
+    private static boolean betterAudio(com.liskovsoft.mediaserviceinterfaces.data.MediaFormat a,
+                                       com.liskovsoft.mediaserviceinterfaces.data.MediaFormat b) {
+        boolean ao = isOriginal(a), bo = isOriginal(b);
+        if (ao != bo) {
+            return ao;
+        }
+        if (a.isDrc() != b.isDrc()) {
+            return !a.isDrc();
+        }
+        return bitrate(a) > bitrate(b);
+    }
+
+    private static boolean isOriginal(com.liskovsoft.mediaserviceinterfaces.data.MediaFormat f) {
+        String id = f.getAudioTrackId();
+        String xtags = f.getXtags();
+        return id == null || id.endsWith(".4") || (xtags != null && xtags.contains("original"));
+    }
+
+    private static long bitrate(com.liskovsoft.mediaserviceinterfaces.data.MediaFormat f) {
+        try {
+            return f.getBitrate() != null ? Long.parseLong(f.getBitrate().trim()) : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private static Media dash(CastProxyServer proxy, MediaItemFormatInfo info, String userAgent, String what, StringBuilder why) {
