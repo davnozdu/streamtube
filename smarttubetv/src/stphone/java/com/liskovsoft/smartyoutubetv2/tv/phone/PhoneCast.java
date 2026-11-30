@@ -125,6 +125,11 @@ final class PhoneCast {
     private static boolean sDlna;
     private static PhoneXrealCast sXreal;
 
+    /** Playing on the XREAL glasses through XREAL Stream */
+    static boolean isXreal() {
+        return sXreal != null;
+    }
+
     static boolean isPlaying() {
         if (sXreal != null) return sXreal.isPlaying();
         return sDirect ? PhoneCastDirect.isPlaying() : sDlna ? PhoneCastDlna.isPlaying() : sPlaying;

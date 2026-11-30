@@ -131,6 +131,8 @@ jobs:
 
       # Public, sign-in free download: releases/latest/download/StreamTube-<arch>.apk (and the old name, for old builds)
       - name: Publish release
+        # Branch builds (workflow_dispatch) are test builds: artifact only, no public release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

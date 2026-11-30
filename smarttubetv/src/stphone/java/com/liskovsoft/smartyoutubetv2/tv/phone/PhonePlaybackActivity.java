@@ -2366,13 +2366,19 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
 
     /** Что уже отправляли на очки: на каждое видео одна попытка, иначе тик зациклит запрос */
     private String mXrealAutoAsked;
+    /** When the glasses' USB link went away during XREAL playback (0 = present) */
+    private long mXrealLostAt;
+    /** A replug or a glasses reboot drops the link briefly; only a lasting loss hands back to the phone */
+    private static final long XREAL_LOST_MS = 2000;
 
     /**
      * Настройка включена: видео само уходит на очки XREAL в фоне, а телефон остаётся
      * пультом. Выключена — ничего не делаем, играет телефон.
      */
     private void maybeAutoCastXreal() {
-        if (!PhoneTweaks.xrealAutoCast(this)) {
+        // Off, or the glasses are not plugged in: the phone plays. Forgetting the last video
+        // here sends it again when the glasses come back.
+        if (!PhoneTweaks.xrealAutoCast(this) || !PhoneXrealLink.connected(this)) {
             mXrealAutoAsked = null;
             return;
         }
@@ -2499,6 +2505,18 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
                 showCastPanel(false);
             }
             return;
+        }
+        if (PhoneCast.isXreal() && !PhoneXrealLink.connected(this)) {
+            // The glasses were unplugged: carry on on the phone from where they got to.
+            if (mXrealLostAt == 0) mXrealLostAt = android.os.SystemClock.elapsedRealtime();
+            if (android.os.SystemClock.elapsedRealtime() - mXrealLostAt >= XREAL_LOST_MS) {
+                mXrealLostAt = 0;
+                mXrealAutoAsked = null;
+                stopCast();
+                return;
+            }
+        } else {
+            mXrealLostAt = 0;
         }
         if (mPlayer != null && mPlayer.getPlayWhenReady() && !mShortsMode) {
             mPlayer.setPlayWhenReady(false); // a new video loaded while casting: the TV plays it, not the phone
