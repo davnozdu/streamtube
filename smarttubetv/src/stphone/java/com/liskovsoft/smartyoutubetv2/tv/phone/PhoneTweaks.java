@@ -81,6 +81,7 @@ final class PhoneTweaks {
 
     static void setXrealAutoCast(Context context, boolean on) {
         prefs(context).edit().putBoolean(KEY_XREAL_AUTO, on).apply();
+        if (!on) PhoneXrealLink.stop(context);
     }
 
     static boolean ambient(Context context) {

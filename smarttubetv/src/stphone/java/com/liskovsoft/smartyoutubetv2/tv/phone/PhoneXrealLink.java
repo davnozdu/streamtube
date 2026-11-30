@@ -18,17 +18,34 @@ import java.util.concurrent.ConcurrentHashMap;
  * Whether XREAL glasses are plugged in. The glasses bring up a USB Ethernet link and hand
  * the phone 169.254.1.10 from their DHCP server (169.254.1.1); XREAL Stream talks to the
  * glasses over exactly that link, so its presence is the signal. No root needed.
+ * Event-driven: Android calls back on link changes; nothing is polled. The watch exists
+ * only while the XREAL output setting is on.
  */
 final class PhoneXrealLink {
     private static final String TAG = "PhoneXreal";
     private static final Set<Network> sGlasses = ConcurrentHashMap.newKeySet();
     private static boolean sStarted;
+    private static ConnectivityManager.NetworkCallback sCallback;
 
     private PhoneXrealLink() {}
 
     static boolean connected(Context context) {
         start(context);
         return !sGlasses.isEmpty();
+    }
+
+    /** The setting was turned off: stop listening (the watch starts again on the next check). */
+    static synchronized void stop(Context context) {
+        if (!sStarted) return;
+        sStarted = false;
+        sGlasses.clear();
+        ConnectivityManager connectivity = context.getApplicationContext().getSystemService(ConnectivityManager.class);
+        if (connectivity != null && sCallback != null) {
+            try {
+                connectivity.unregisterNetworkCallback(sCallback);
+            } catch (RuntimeException ignored) {}
+        }
+        sCallback = null;
     }
 
     private static synchronized void start(Context context) {
@@ -45,7 +62,7 @@ final class PhoneXrealLink {
                     .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
                     .build();
-            connectivity.registerNetworkCallback(request, new ConnectivityManager.NetworkCallback() {
+            sCallback = new ConnectivityManager.NetworkCallback() {
                 @Override public void onLinkPropertiesChanged(Network network, LinkProperties link) {
                     update(network, link);
                 }
@@ -53,7 +70,8 @@ final class PhoneXrealLink {
                 @Override public void onLost(Network network) {
                     if (sGlasses.remove(network)) Log.d(TAG, "glasses disconnected");
                 }
-            });
+            };
+            connectivity.registerNetworkCallback(request, sCallback);
         } catch (RuntimeException e) {
             Log.d(TAG, "network watch failed: " + e);
         }
