@@ -2378,7 +2378,7 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
     private void maybeAutoCastXreal() {
         // Off, or the glasses are not plugged in: the phone plays. Forgetting the last video
         // here sends it again when the glasses come back.
-        if (!PhoneTweaks.xrealAutoCast(this) || !PhoneXrealLink.connected(this)) {
+        if (!PhoneTweaks.xrealAutoCast(this) || !PhoneXrealLink.connected(this) || PhoneXrealLink.phoneChosen()) {
             mXrealAutoAsked = null;
             return;
         }
@@ -2410,6 +2410,7 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
 
             @Override
             public void onXrealPicked() {
+                PhoneXrealLink.choosePhone(false);
                 try {
                     startActivityForResult(PhoneXrealCast.connectIntent(), REQUEST_XREAL);
                 } catch (android.content.ActivityNotFoundException e) {
@@ -2420,6 +2421,7 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
 
             @Override
             public void onStopCasting() {
+                if (PhoneCast.isXreal()) PhoneXrealLink.choosePhone(true); // the user wants the phone now
                 stopCast();
             }
         };
@@ -2580,7 +2582,10 @@ public class PhonePlaybackActivity extends PlaybackActivity implements PhonePlay
             pill.setColor(0x33FFFFFF);
             stop.setBackground(pill);
             stop.setPadding(Math.round(18 * d), 0, Math.round(18 * d), 0);
-            stop.setOnClickListener(v -> stopCast());
+            stop.setOnClickListener(v -> {
+                if (PhoneCast.isXreal()) PhoneXrealLink.choosePhone(true); // the user wants the phone now
+                stopCast();
+            });
             LinearLayout.LayoutParams stopParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(46 * d));
             stopParams.setMarginStart(Math.round(14 * d));
             buttons.addView(stop, stopParams);

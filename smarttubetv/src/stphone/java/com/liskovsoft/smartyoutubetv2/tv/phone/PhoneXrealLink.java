@@ -26,8 +26,18 @@ final class PhoneXrealLink {
     private static final Set<Network> sGlasses = ConcurrentHashMap.newKeySet();
     private static boolean sStarted;
     private static ConnectivityManager.NetworkCallback sCallback;
+    /** The user moved playback back to the phone: no automatic output until the glasses are replugged */
+    private static volatile boolean sPhoneChosen;
 
     private PhoneXrealLink() {}
+
+    static void choosePhone(boolean phone) {
+        sPhoneChosen = phone;
+    }
+
+    static boolean phoneChosen() {
+        return sPhoneChosen;
+    }
 
     static boolean connected(Context context) {
         start(context);
@@ -68,7 +78,7 @@ final class PhoneXrealLink {
                 }
 
                 @Override public void onLost(Network network) {
-                    if (sGlasses.remove(network)) Log.d(TAG, "glasses disconnected");
+                    if (sGlasses.remove(network)) disconnected();
                 }
             };
             connectivity.registerNetworkCallback(request, sCallback);
@@ -79,9 +89,16 @@ final class PhoneXrealLink {
 
     private static void update(Network network, LinkProperties link) {
         boolean glasses = link != null && isGlassesLink(link);
-        if (glasses ? sGlasses.add(network) : sGlasses.remove(network)) {
-            Log.d(TAG, glasses ? "glasses connected" : "glasses disconnected");
+        if (glasses) {
+            if (sGlasses.add(network)) Log.d(TAG, "glasses connected");
+        } else if (sGlasses.remove(network)) {
+            disconnected();
         }
+    }
+
+    private static void disconnected() {
+        Log.d(TAG, "glasses disconnected");
+        if (sGlasses.isEmpty()) sPhoneChosen = false; // a fresh plug-in goes back to automatic output
     }
 
     private static boolean isGlassesLink(LinkProperties link) {
